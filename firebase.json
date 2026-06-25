@@ -1,0 +1,23 @@
+{
+  "hosting": {
+    "site": "gen-lang-client-0768244465",
+    "public": "dist",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "run": {
+          "serviceId": "shelfguard-pro",
+          "region": "europe-west2"
+        }
+      }
+    ]
+  },
+  "storage": {
+    "rules": "storage.rules"
+  }
+}

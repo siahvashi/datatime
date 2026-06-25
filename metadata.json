@@ -1,0 +1,6 @@
+{
+  "name": "ShelfGuard Pro",
+  "description": "Professional offline-first multilingual expiry date and inventory manager with camera support.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
