@@ -4,6 +4,9 @@ import { UserSettings, InventoryItem, CustomCategory, CustomLocation } from '../
 import { Settings, Check, Globe, Moon, Sun, Download, Upload, Trash2, BellRing, ShieldAlert, Sparkles, Cloud } from 'lucide-react';
 import { motion } from 'motion/react';
 import { reminderMessages } from '../utils/reminderPolicy';
+import { pushEnabled } from '../utils/stagingConfig';
+import { enableCloudPush, disableCloudPush } from '../utils/cloudPush';
+import { pushCopy } from '../utils/pushProtocol';
 import { showReminderNotification, NOTIFICATION_PERMISSION_EVENT } from '../utils/reminderNotifications';
 
 interface SettingsViewProps {
@@ -60,6 +63,18 @@ export default function SettingsView({
     }
   };
 
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushStatus, setPushStatus] = useState('');
+  const cloudCopy = pushCopy[currentLang] ?? pushCopy.en;
+  const changeCloudPush = async (enable: boolean) => {
+    setPushBusy(true);setPushStatus('');
+    try {
+      if (enable) await enableCloudPush(settings.username);
+      else await disableCloudPush(settings.username);
+      setPushStatus(enable ? cloudCopy.enabled : cloudCopy.disabled);
+    } catch {setPushStatus(cloudCopy.failed);}
+    finally {setPushBusy(false);}
+  };
   const triggerTestNotification = async () => {
     const m = reminderMessages(currentLang);
     if (!("Notification" in window)) { alert(m.unsupported); return; }
@@ -181,6 +196,11 @@ export default function SettingsView({
           >
             {reminderMessages(currentLang).button}
           </button>
+          {pushEnabled && isCloudSyncActive && <div className="space-y-2 border-t pt-3">
+            <button type="button" disabled={pushBusy} onClick={() => void changeCloudPush(true)} className="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50">{cloudCopy.enable}</button>
+            <button type="button" disabled={pushBusy} onClick={() => void changeCloudPush(false)} className="w-full py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold disabled:opacity-50">{cloudCopy.disable}</button>
+            {pushStatus && <p role="status" className="text-xs">{pushStatus}</p>}
+          </div>}
         </div>
 
         {/* Database backup / restore */}

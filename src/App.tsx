@@ -21,6 +21,7 @@ import {
 } from './utils/db';
 import { runReminderChecks, NOTIFICATION_PERMISSION_EVENT } from './utils/reminderNotifications';
 import { clearReminderHistory } from './utils/reminderLedger';
+import { startCloudPushSession, disableCloudPush } from './utils/cloudPush';
 import {
   logoutFirebase,
   downloadUserDataFromFirestore,
@@ -231,6 +232,11 @@ export default function App() {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [currentUsername, items, settings]);
+
+  useEffect(() => {
+    if (!currentUsername || !settings || settings.username !== currentUsername) return;
+    return startCloudPushSession(currentUsername);
+  }, [currentUsername, settings?.username]);
 
   // Theme support
   useEffect(() => {
@@ -516,6 +522,7 @@ export default function App() {
   const handleLogout = async () => {
     if (currentUsername && currentUsername.includes('@')) {
       try {
+        await disableCloudPush(currentUsername).catch(error => console.warn('Local push revocation failed', error));
         await logoutFirebase();
       } catch (err) {
         console.error("Error during Firebase logout:", err);
