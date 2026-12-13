@@ -30,9 +30,10 @@ import {
 } from 'firebase/storage';
 import { UserProfile, InventoryItem, CustomCategory, CustomLocation, UserSettings } from '../types';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { stagingConfig } from './stagingConfig';
 
 // Initialize Firebase
-const app = initializeApp(firebaseConfig);
+const app = initializeApp(stagingConfig ?? firebaseConfig);
 export const auth = getAuth(app);
 
 // Initialize Firestore with multi-tab offline persistence enabled

@@ -1,0 +1,39 @@
+name: ShelfGuard reminder validation
+on:
+  push:
+    branches: ['fix/reminders-recovery-i18n']
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'tests/**'
+      - 'package*.json'
+      - '.github/workflows/reminder-validation.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Europe/Brussels
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:reminders
+      - run: npm run test:push
+      - run: npm run lint
+      - run: npm run build
+      - name: Build isolated staging push artifacts (fixture only)
+        run: npm run build:staging-push
+        env:
+          VITE_SHELFGUARD_STAGING_CONFIG: '{"projectId":"shelfguard-ci-fixture","apiKey":"fixture","appId":"1:123:web:fixture","authDomain":"shelfguard-ci-fixture.firebaseapp.com","messagingSenderId":"123"}'
+          VITE_SHELFGUARD_VAPID_KEY: fixture-only
+      - run: node --check dist/shelfguard-notifications-sw.js && node --check functions-staging/lib/index.cjs

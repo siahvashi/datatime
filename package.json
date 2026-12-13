@@ -8,7 +8,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:reminders": "node --import tsx --test tests/reminders.test.mjs",
+    "test:push": "node --import tsx --test tests/push.test.mjs",
+    "build:staging-push": "node scripts/build-staging-push.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

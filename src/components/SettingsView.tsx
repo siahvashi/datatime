@@ -3,6 +3,11 @@ import { translations, Language } from '../utils/translations';
 import { UserSettings, InventoryItem, CustomCategory, CustomLocation } from '../types';
 import { Settings, Check, Globe, Moon, Sun, Download, Upload, Trash2, BellRing, ShieldAlert, Sparkles, Cloud } from 'lucide-react';
 import { motion } from 'motion/react';
+import { reminderMessages } from '../utils/reminderPolicy';
+import { pushEnabled } from '../utils/stagingConfig';
+import { enableCloudPush, disableCloudPush } from '../utils/cloudPush';
+import { pushCopy } from '../utils/pushProtocol';
+import { showReminderNotification, NOTIFICATION_PERMISSION_EVENT } from '../utils/reminderNotifications';
 
 interface SettingsViewProps {
   currentLang: Language;
@@ -58,22 +63,33 @@ export default function SettingsView({
     }
   };
 
-  const triggerTestNotification = () => {
-    if (!("Notification" in window)) {
-      alert("This browser does not support notifications.");
-      return;
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushStatus, setPushStatus] = useState('');
+  const cloudCopy = pushCopy[currentLang] ?? pushCopy.en;
+  const changeCloudPush = async (enable: boolean) => {
+    setPushBusy(true);setPushStatus('');
+    try {
+      if (enable) await enableCloudPush(settings.username);
+      else await disableCloudPush(settings.username);
+      setPushStatus(enable ? cloudCopy.enabled : cloudCopy.disabled);
+    } catch {setPushStatus(cloudCopy.failed);}
+    finally {setPushBusy(false);}
+  };
+  const triggerTestNotification = async () => {
+    const m = reminderMessages(currentLang);
+    if (!("Notification" in window)) { alert(m.unsupported); return; }
+    try {
+      const permission = Notification.permission === 'granted'
+        ? 'granted' : await Notification.requestPermission();
+      if (permission !== 'granted') { alert(m.denied); return; }
+      window.dispatchEvent(new Event(NOTIFICATION_PERMISSION_EVENT));
+      await showReminderNotification(`ShelfGuard · ${m.title}`, {
+        body: m.test, lang: currentLang, dir: isRtl ? 'rtl' : 'ltr', tag: 'shelfguard:test'
+      });
+    } catch (error) {
+      console.warn('Test notification failed:', error);
+      alert(m.failed);
     }
-
-    Notification.requestPermission().then(permission => {
-      if (permission === "granted") {
-        new Notification("ShelfGuard Pro Test Alert", {
-          body: "Local offline reminder notification was successfully triggered!",
-          icon: "/icon.png"
-        });
-      } else {
-        alert("Notification permission denied. Please enable alerts in your browser settings.");
-      }
-    });
   };
 
   return (
@@ -178,8 +194,13 @@ export default function SettingsView({
             onClick={triggerTestNotification}
             className="w-full py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700 transition"
           >
-            Trigger Test Notification Alert
+            {reminderMessages(currentLang).button}
           </button>
+          {pushEnabled && isCloudSyncActive && <div className="space-y-2 border-t pt-3">
+            <button type="button" disabled={pushBusy} onClick={() => void changeCloudPush(true)} className="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50">{cloudCopy.enable}</button>
+            <button type="button" disabled={pushBusy} onClick={() => void changeCloudPush(false)} className="w-full py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold disabled:opacity-50">{cloudCopy.disable}</button>
+            {pushStatus && <p role="status" className="text-xs">{pushStatus}</p>}
+          </div>}
         </div>
 
         {/* Database backup / restore */}

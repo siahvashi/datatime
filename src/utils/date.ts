@@ -1,12 +1,7 @@
+import { calendarDaysRemaining } from './reminderPolicy.ts';
+
 export function getDaysRemaining(expiryDateStr: string): number {
-  const expiry = new Date(expiryDateStr + 'T00:00:00');
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  expiry.setHours(0, 0, 0, 0);
-  
-  const diffTime = expiry.getTime() - today.getTime();
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  return diffDays;
+  return calendarDaysRemaining(expiryDateStr);
 }
 
 export function getStatusColor(daysRemaining: number, status: string): 'green' | 'orange' | 'red' | 'gray' {
