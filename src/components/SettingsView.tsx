@@ -3,6 +3,8 @@ import { translations, Language } from '../utils/translations';
 import { UserSettings, InventoryItem, CustomCategory, CustomLocation } from '../types';
 import { Settings, Check, Globe, Moon, Sun, Download, Upload, Trash2, BellRing, ShieldAlert, Sparkles, Cloud } from 'lucide-react';
 import { motion } from 'motion/react';
+import { reminderMessages } from '../utils/reminderPolicy';
+import { showReminderNotification, NOTIFICATION_PERMISSION_EVENT } from '../utils/reminderNotifications';
 
 interface SettingsViewProps {
   currentLang: Language;
@@ -58,22 +60,21 @@ export default function SettingsView({
     }
   };
 
-  const triggerTestNotification = () => {
-    if (!("Notification" in window)) {
-      alert("This browser does not support notifications.");
-      return;
+  const triggerTestNotification = async () => {
+    const m = reminderMessages(currentLang);
+    if (!("Notification" in window)) { alert(m.unsupported); return; }
+    try {
+      const permission = Notification.permission === 'granted'
+        ? 'granted' : await Notification.requestPermission();
+      if (permission !== 'granted') { alert(m.denied); return; }
+      window.dispatchEvent(new Event(NOTIFICATION_PERMISSION_EVENT));
+      await showReminderNotification(`ShelfGuard · ${m.title}`, {
+        body: m.test, lang: currentLang, dir: isRtl ? 'rtl' : 'ltr', tag: 'shelfguard:test'
+      });
+    } catch (error) {
+      console.warn('Test notification failed:', error);
+      alert(m.failed);
     }
-
-    Notification.requestPermission().then(permission => {
-      if (permission === "granted") {
-        new Notification("ShelfGuard Pro Test Alert", {
-          body: "Local offline reminder notification was successfully triggered!",
-          icon: "/icon.png"
-        });
-      } else {
-        alert("Notification permission denied. Please enable alerts in your browser settings.");
-      }
-    });
   };
 
   return (
@@ -178,7 +179,7 @@ export default function SettingsView({
             onClick={triggerTestNotification}
             className="w-full py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700 transition"
           >
-            Trigger Test Notification Alert
+            {reminderMessages(currentLang).button}
           </button>
         </div>
 
