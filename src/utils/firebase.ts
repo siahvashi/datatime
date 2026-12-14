@@ -40,7 +40,7 @@ export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({
     tabManager: persistentMultipleTabManager()
   })
-});
+}, firebaseConfig.firestoreDatabaseId);
 
 // Initialize Storage
 export const storage = getStorage(app);

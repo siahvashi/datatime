@@ -19,7 +19,9 @@ import {
   DEFAULT_CATEGORIES,
   DEFAULT_LOCATIONS
 } from './utils/db';
-import { getDaysRemaining } from './utils/date';
+import { runReminderChecks, NOTIFICATION_PERMISSION_EVENT } from './utils/reminderNotifications';
+import { clearReminderHistory } from './utils/reminderLedger';
+import { startCloudPushSession, disableCloudPush } from './utils/cloudPush';
 import {
   logoutFirebase,
   downloadUserDataFromFirestore,
@@ -191,50 +193,50 @@ export default function App() {
 
       const locs = await getCustomLocations(username);
       setCustomLocations(locs);
-
-      // Trigger standard background browser notification check
-      checkAndTriggerReminders(invItems, userSettings);
     } catch (e) {
       console.error("Error loading user records:", e);
     }
   };
 
-  // Run alert checks
-  const checkAndTriggerReminders = (inventory: InventoryItem[], userSettings: UserSettings) => {
-    if (!("Notification" in window) || Notification.permission !== "granted") {
-      return;
-    }
+  // Both local and Google/Firebase load paths feed the same reminder effect.
+  // Re-run on inventory/settings changes, permission grant, focus and time passing.
+  useEffect(() => {
+    if (!currentUsername || !settings || settings.username !== currentUsername) return;
+    let cancelled = false;
+    let running = false;
+    let again = false;
+    const check = () => {
+      if (cancelled) return;
+      if (running) { again = true; return; }
+      running = true;
+      void runReminderChecks(items, settings, () => !cancelled)
+        .catch(error => console.warn('ShelfGuard reminder check failed:', error))
+        .finally(() => {
+          running = false;
+          if (again && !cancelled) { again = false; check(); }
+        });
+    };
+    const onVisible = () => { if (document.visibilityState === 'visible') check(); };
+    check();
+    const timer = window.setInterval(check, 60_000);
+    window.addEventListener('focus', check);
+    window.addEventListener('online', check);
+    window.addEventListener(NOTIFICATION_PERMISSION_EVENT, check);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', check);
+      window.removeEventListener('online', check);
+      window.removeEventListener(NOTIFICATION_PERMISSION_EVENT, check);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [currentUsername, items, settings]);
 
-    const activeList = inventory.filter(i => i.status === 'active');
-    activeList.forEach(item => {
-      const days = getDaysRemaining(item.expiryDate);
-      
-      let shouldNotify = false;
-      let title = `ShelfGuard Expiry Alert: ${item.name}`;
-      let body = '';
-
-      if (days === 15 && userSettings.notify15) {
-        shouldNotify = true;
-        body = `Expires in exactly 15 days (${item.expiryDate}).`;
-      } else if (days === 10 && userSettings.notify10) {
-        shouldNotify = true;
-        body = `Expires in exactly 10 days (${item.expiryDate}).`;
-      } else if (days === 5 && userSettings.notify5) {
-        shouldNotify = true;
-        body = `Expires in exactly 5 days (${item.expiryDate}).`;
-      } else if (days === 1 && userSettings.notify1) {
-        shouldNotify = true;
-        body = `Expires tomorrow! Please take action.`;
-      } else if (days === 0 && userSettings.notifyToday) {
-        shouldNotify = true;
-        body = `Expires today! Immediate priority.`;
-      }
-
-      if (shouldNotify && body) {
-        new Notification(title, { body, icon: '/icon.png' });
-      }
-    });
-  };
+  useEffect(() => {
+    if (!currentUsername || !settings || settings.username !== currentUsername) return;
+    return startCloudPushSession(currentUsername);
+  }, [currentUsername, settings?.username]);
 
   // Theme support
   useEffect(() => {
@@ -512,12 +514,15 @@ export default function App() {
     if (confirmed) {
       await deleteLocalUserProfile(currentUsername);
       await handleLogout();
+      await clearReminderHistory(currentUsername).catch(error =>
+        console.warn('Could not clear reminder history:', error));
     }
   };
 
   const handleLogout = async () => {
     if (currentUsername && currentUsername.includes('@')) {
       try {
+        await disableCloudPush(currentUsername).catch(error => console.warn('Local push revocation failed', error));
         await logoutFirebase();
       } catch (err) {
         console.error("Error during Firebase logout:", err);
